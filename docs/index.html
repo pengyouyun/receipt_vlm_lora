@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt LoRA Results</title>
+<meta name="claude:search" content="A one-page results summary of a machine-learning side project that fine-tunes a small vision-language model with LoRA to read receipt photos into JSON, tested on 100 held-out receipts. It opens with an animated receipt turning into JSON, then compares a basic prompt, a stronger prompt and the fine-tuned model, shows all 251 answer-key items as dots before and after training, a two-by-two table of totals fixed and broken, confidence intervals, a coverage-versus-accuracy curve for review routing, and character-level examples of strict exact-match scoring. Styled like a research lab poster with a deep blue band and magenta highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE work: a research result for two interviewers (an LLM/NLP engineer and a risk/fraud data scientist), read in three to four minutes
+   IDEA a lab poster that moves: the receipt turns into JSON, then each panel answers one question an interviewer would ask
+   PICTURE a receipt slip typing out JSON in the hero; 251 dots that change colour from before to after; a 2x2 table; a coverage curve
+   COLOUR white ground, oxford blue band, magenta = LoRA / right, slate blue = name differs, grey = basic prompt / missed, orange only for "worse"
+   TYPE Red Hat Display 800 titles + Red Hat Text body, Red Hat Mono for model output
+   LAYOUT laptop: band with title, KPIs and the receipt animation; full-width chart card; then two-column evidence rows; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#14161a,#e9edf7);--band:light-dark(#0b1f4b,#0c1c45);--panel:light-dark(#ffffff,#0f1d40);--soft:light-dark(#f3f5fa,#0b1735);--line:light-dark(#dfe3ec,#22305a);--mute:light-dark(#566079,#a3adc6);--mag:light-dark(#e0115f,#ff5a93);--mid:light-dark(#5b74b8,#8ea3e0);--pre:light-dark(#a3abbc,#66718c);--warn:light-dark(#c2410c,#fb923c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mono{font-family:"Red Hat Mono",ui-monospace,monospace}
+.eyebrow{font:600 13px "Red Hat Text",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mag);margin-bottom:8px}
+.sec h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin-bottom:10px}
+.lead{color:var(--mute);max-width:68ch;margin:0 0 18px}
+.note{margin:16px 0 0;font-size:15px;color:var(--mute);max-width:80ch}
+.note b{color:var(--ink)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.6vw,30px)}
+.how{margin:6px 0 4px;font-size:14px;color:var(--mute)}
+.how summary{cursor:pointer;color:var(--mag);font-weight:600;width:max-content;max-width:100%;padding:4px 0;min-height:28px}
+.how summary:focus-visible,button:focus-visible{outline:2px solid var(--mag);outline-offset:2px;border-radius:4px}
+.how>div{background:var(--soft);border-radius:10px;padding:12px 14px;margin-top:6px;max-width:80ch}
+.how p{margin:0 0 6px}
+.how code{font-family:"Red Hat Mono",monospace;color:var(--ink)}
+.js .rv{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.js .rv.in{opacity:1;transform:none}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .rv{opacity:1;transform:none}}
+</style>
+<script>document.documentElement.classList.add("js")</script>
+</head>
+<body>
+
+<style>
+.hero{background:var(--band);color:#fff;padding-bottom:clamp(96px,12vw,150px);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 85% 20%,rgba(224,17,95,.28),transparent 60%),radial-gradient(40% 60% at 10% 100%,rgba(91,116,184,.35),transparent 60%);pointer-events:none}
+.hero .wrap{position:relative}
+.htop{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(30px,4.2vw,52px);line-height:1.05;font-weight:800;max-width:20ch}
+.hero h1 em{font-style:normal;color:#ff7aa8}
+.hero p{color:#c9d3ec;max-width:60ch;margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:28px}
+.kpi{border-top:1px solid #3a4f86;padding-top:12px}
+.kpi b{display:block;font:800 clamp(26px,2.8vw,38px)/1.05 "Red Hat Display",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi b em{font-style:normal;color:#ff7aa8}
+.kpi>span{font-size:13.5px;color:#c9d3ec;display:block;margin-top:4px}
+@media(max-width:900px){.htop{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* receipt to JSON */
+.demo{display:grid;grid-template-columns:minmax(0,.9fr) 40px minmax(0,1.1fr);align-items:center;gap:8px}
+.slip{background:#fbf8f1;color:#2a2a2a;font:12.5px/1.55 "Red Hat Mono",monospace;padding:16px 14px 22px;border-radius:4px;box-shadow:0 18px 40px rgba(0,0,0,.35);transform:rotate(-2deg);position:relative;
+  -webkit-mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 6px 0,#0000 5px,#000 5.5px) bottom/12px 8px repeat-x;
+  mask:linear-gradient(#000 0 0) top/100% calc(100% - 8px) no-repeat,radial-gradient(circle at 6px 0,#0000 5px,#000 5.5px) bottom/12px 8px repeat-x}
+.slip .c{text-align:center;font-weight:500;margin-bottom:6px}
+.slip .l{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.slip .l span:first-child{overflow:hidden;text-overflow:ellipsis}
+.slip .tot{border-top:1px dashed #999;margin-top:6px;padding-top:6px;font-weight:600}
+.slip .scan{position:absolute;left:0;right:0;height:26px;top:0;background:linear-gradient(transparent,rgba(224,17,95,.35),transparent);animation:scan 2.6s ease-in-out infinite}
+@keyframes scan{0%{top:0}50%{top:calc(100% - 26px)}100%{top:0}}
+.arrow{color:#ff7aa8;font-size:26px;text-align:center}
+.json{background:#071433;border:1px solid #2a3f78;border-radius:10px;padding:14px;font:12.5px/1.6 "Red Hat Mono",monospace;color:#c9d3ec;min-height:250px;white-space:pre-wrap;overflow-wrap:anywhere}
+.json .k{color:#8ea3e0}.json .s{color:#ff9cc0}
+.json .cur{display:inline-block;width:7px;height:14px;background:#ff7aa8;vertical-align:-2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.demo-cap{grid-column:1/-1;font-size:13px;color:#c9d3ec;margin-top:10px}
+.demo-cap b{color:#fff}
+@media(max-width:520px){.demo{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}}
+</style>
+<header class="band hero">
+<div class="wrap">
+<div class="htop">
+<div>
+<div class="eyebrow" style="color:#ff7aa8">Side project · vision-language model · document extraction</div>
+<h1>Training <em>0.2%</em> of a 3B vision-language model beat prompting on 100 unseen receipts</h1>
+<p>Qwen2.5-VL-3B reads a receipt photo and writes the items and total as JSON. I compared a basic prompt, a stronger prompt with the rules spelled out, and a LoRA adapter trained on 120 receipts, all on the same 100 test receipts.</p>
+</div>
+<div class="demo" aria-label="Animation: a receipt is read and turned into JSON">
+<div class="slip">
+<div class="scan"></div>
+<div class="c">RECEIPT 85 · TEST SET</div>
+<div class="l"><span>nasi putih</span><span>30000</span></div>
+<div class="l"><span>nasi tambah</span><span>7000</span></div>
+<div class="l"><span>ayam pop</span><span>40000</span></div>
+<div class="l"><span>samabal sp</span><span>11000</span></div>
+<div class="l"><span>kerupuk kuah</span><span>15000</span></div>
+<div class="l"><span>telur dadar</span><span>10000</span></div>
+<div class="l"><span>teh manis</span><span>9000</span></div>
+<div class="l"><span>es batu</span><span>4000</span></div>
+<div class="l"><span>… 3 more</span><span></span></div>
+<div class="l tot"><span>TOTAL</span><span>197.450</span></div>
+</div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="json" id="json"></div>
+<div class="demo-cap">Basic prompt: <b>0 of 11</b> items, no total. After LoRA: <b>11 of 11</b> items and the right total.</div>
+</div>
+</div>
+<div class="kpis">
+<div class="kpi"><b><span class="cnt" data-to="56">56</span> → <em><span class="cnt" data-to="71">71</span>%</em></b><span>Item F1, name and price both exact</span></div>
+<div class="kpi"><b><span class="cnt" data-to="86">86</span> → <em><span class="cnt" data-to="98">98</span>%</em></b><span>Totals correct, 82 → 93 of 95</span></div>
+<div class="kpi"><b><span class="cnt" data-to="11">11</span> <em>/ 0</em></b><span>Totals fixed / broken, p = 0.001</span></div>
+<div class="kpi"><b>13 <em>min</em></b><span>Training on one free T4 GPU, 3.2 GB memory</span></div>
+</div>
+</div>
+</header>
+
+<style>
+.lift{margin-top:calc(-1 * clamp(72px,10vw,120px));padding-top:0;position:relative;z-index:1}
+.chead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:10px 24px;margin-bottom:18px}
+.chead h2{font-size:clamp(22px,2.2vw,28px);line-height:1.15}
+.key{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--mute)}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.db{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr) 11rem;align-items:center;gap:4px 18px}
+.db .lab{font-weight:600;font-size:15px}
+.trk{position:relative;height:40px}
+.trk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px dashed var(--line)}
+.trk .bar{position:absolute;top:calc(50% - 3px);height:6px;border-radius:3px;background:color-mix(in srgb,var(--mag) 28%,transparent);transform-origin:left;transition:transform 1s ease .2s}
+.trk .dot{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);border:3px solid var(--panel);transition:left 1.1s cubic-bezier(.2,.8,.2,1)}
+.js .db:not(.in) .dot{left:0!important}
+.js .db:not(.in) .bar{transform:scaleX(0)}
+.db .val{font-size:14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.db .val b{color:var(--mag);font-size:16px}
+.db .how{grid-column:1/-1;margin:-6px 0 8px}
+.axis{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr) 11rem;gap:18px;font-size:13px;color:var(--mute)}
+.axis div{position:relative;height:18px}
+.axis .tk{position:absolute;transform:translateX(-50%);white-space:nowrap}
+@media(max-width:600px){.db,.axis{grid-template-columns:minmax(0,1fr) 9.5rem}.db .lab{grid-column:1/-1;margin-bottom:-8px}.axis>span:first-child{display:none}}
+</style>
+<section class="band lift">
+<div class="wrap card">
+<div class="chead">
+<h2>Spelling out the rules helped a little; training helped much more</h2>
+<div class="key"><span><i style="background:var(--pre)"></i>Basic prompt</span><span><i style="background:var(--mid)"></i>Stronger prompt</span><span><i style="background:var(--mag)"></i>LoRA</span></div>
+</div>
+<div class="db" id="db"></div>
+<div class="axis"><span></span><div id="ax"></div><span></span></div>
+<p class="note"><b>Reading the chart:</b> each row is one score on the 100 test receipts (40% to 100% scale). The stronger prompt states the rules the model kept breaking: no quantity in names, copy names as printed, no tax lines as items. It closed less than a third of the gap; LoRA closed the rest.</p>
+</div>
+</section>
+
+<style>
+.waf-wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:center}
+.toggle{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:14px}
+.toggle button{font:600 14px "Red Hat Text",sans-serif;border:0;background:none;color:var(--mute);padding:8px 16px;border-radius:999px;cursor:pointer;min-height:36px}
+.toggle button[aria-pressed=true]{background:var(--mag);color:#fff}
+.waf{display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:4px}
+.waf i{aspect-ratio:1;border-radius:50%;background:var(--pre);transition:background-color .5s ease,border-color .5s ease,opacity .5s ease,transform .5s ease}
+.waf i.r{background:var(--mag)}
+.waf i.n{background:var(--mid)}
+.waf i.m{background:var(--pre)}
+.waf i.x{background:transparent;border:2px solid var(--warn)}
+.waf i.h{opacity:0;transform:scale(.3)}
+.leg{display:grid;gap:12px}
+.lg{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:10px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.lg i{width:14px;height:14px;border-radius:50%}
+.lg span{font-size:15px}
+.lg b{font:800 24px "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums;text-align:right}
+.lg small{display:block;font-size:13px;color:var(--mute)}
+.tally{display:flex;gap:4px;flex-wrap:wrap;margin-top:14px}
+.tally i{width:12px;height:12px;border-radius:3px;background:var(--line)}
+@media(max-width:900px){.waf-wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.waf{grid-template-columns:repeat(18,minmax(0,1fr));gap:3px}}
+</style>
+<section class="band sec">
+<div class="wrap">
+<div class="eyebrow">Error analysis</div>
+<h2>Every one of the 251 answer-key items, before and after training</h2>
+<p class="lead">Each dot is one item on the test receipts. Orange rings are lines the model invented that aren't items (tax, add-ons, duplicates). Press the buttons to compare.</p>
+<div class="waf-wrap rv">
+<div>
+<div class="toggle" role="group" aria-label="Show results for"><button type="button" data-s="b" aria-pressed="false">Basic prompt</button><button type="button" data-s="a" aria-pressed="true">After LoRA</button></div>
+<div class="waf" id="waf" role="img" aria-label="251 answer-key items coloured by outcome"></div>
+</div>
+<div class="leg">
+<div class="lg"><i style="background:var(--mag)"></i><span>Exactly right<small>name and price match</small></span><b id="lr">183</b></div>
+<div class="lg"><i style="background:var(--mid)"></i><span>Name written differently<small>found, but not character-for-character</small></span><b id="ln">45</b></div>
+<div class="lg"><i style="background:var(--pre)"></i><span>Missed<small>not output at all</small></span><b id="lm">23</b></div>
+<div class="lg"><i style="border:2px solid var(--warn)"></i><span>Extra lines<small>output, but not a real item</small></span><b id="lx">38</b></div>
+<div><span style="font-size:15px"><b style="color:var(--mag)">19</b> receipts gained items, <b style="color:var(--warn)">8</b> lost some, 73 unchanged</span><div class="tally" id="tally" aria-hidden="true"></div></div>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+.mx{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}
+.mx .h{font-size:13px;color:var(--mute);font-weight:600;display:flex;align-items:end;justify-content:center;text-align:center;padding-bottom:4px}
+.mx .rh{font-size:13px;color:var(--mute);font-weight:600;display:flex;align-items:center;justify-content:flex-end;text-align:right;padding-right:6px}
+.cell{border-radius:12px;padding:16px;min-height:118px;display:flex;flex-direction:column;justify-content:space-between;background:var(--soft);border:1px solid var(--line)}
+.cell b{font:800 clamp(32px,4vw,46px)/1 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+.cell span{font-size:13.5px;color:var(--mute)}
+.cell.fix{background:color-mix(in srgb,var(--mag) 14%,var(--panel));border-color:var(--mag)}
+.cell.fix b{color:var(--mag)}
+.cell.brk{border:2px dashed var(--warn);background:var(--panel)}
+.cell.brk b{color:var(--warn)}
+.fr{display:grid;grid-template-columns:minmax(0,11.5rem) minmax(0,1fr) 9rem;align-items:center;gap:4px 12px;padding:3px 0}
+.fr .nm{font-size:14px}
+.fr .ci{position:relative;height:28px}
+.fr .ci .zero{position:absolute;top:0;bottom:0;border-left:1.5px solid var(--ink);opacity:.5}
+.fr .ci .rng{position:absolute;top:calc(50% - 3px);height:6px;border-radius:3px}
+.fr .ci .pt{position:absolute;top:50%;width:13px;height:13px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--panel)}
+.fr .v{font-size:13.5px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fax{display:grid;grid-template-columns:minmax(0,11.5rem) minmax(0,1fr) 9rem;gap:12px;font-size:12px;color:var(--mute)}
+.fax div{position:relative;height:16px}
+.fax .tk{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.sub{font-size:16px;margin:16px 0 6px}
+@media(max-width:600px){.fr,.fax{grid-template-columns:minmax(0,1fr) 8.5rem}.fr .nm{grid-column:1/-1;margin-bottom:-6px}.fax>span:first-child{display:none}}
+</style>
+<section class="band sec" style="background:var(--soft)">
+<div class="wrap two">
+<div class="card rv">
+<div class="eyebrow">Significance</div>
+<h2>Totals: 11 fixed, 0 broken</h2>
+<p class="lead">Same 95 receipts scored both ways. The off-diagonal cells are the only ones that count in a paired test.</p>
+<div class="mx">
+<span></span><span class="h">LoRA right</span><span class="h">LoRA wrong</span>
+<span class="rh">Basic<br>right</span><div class="cell"><b>82</b><span>both right</span></div><div class="cell brk"><b>0</b><span>broken by training</span></div>
+<span class="rh">Basic<br>wrong</span><div class="cell fix"><b>11</b><span>fixed by training</span></div><div class="cell"><b>2</b><span>both wrong</span></div>
+</div>
+<p class="note">Exact McNemar test: if fixes and breaks were equally likely, 11 to 0 happens with probability <b>p = 0.001</b>. Against the stronger prompt: 10 fixed, 0 broken, p = 0.002.</p>
+</div>
+<div class="card rv">
+<div class="eyebrow">Uncertainty</div>
+<h2>Every LoRA gain stays clear of zero</h2>
+<p class="lead">Change in points, with a 95% paired-bootstrap interval (2,000 resamples of the 100 receipts).</p>
+<h3 class="sub">Item F1</h3>
+<div id="f1"></div><div class="fax"><span></span><div id="fax1"></div><span></span></div>
+<h3 class="sub">Totals correct</h3>
+<div id="tot"></div><div class="fax"><span></span><div id="fax2"></div><span></span></div>
+<details class="how"><summary>How are these computed?</summary><div><p>Resample the 100 receipts with replacement 2,000 times, recompute the difference between the two set-ups on the same resampled receipts, and keep the middle 95%. The grey row crosses zero: the stronger prompt's effect on totals could be luck.</p></div></details>
+</div>
+</div>
+</section>
+
+<style>
+.curve svg{width:100%;height:auto;display:block;overflow:visible}
+.curve .gl{stroke:var(--line)}
+.curve .tl{fill:var(--mute);font:12px "Red Hat Text",sans-serif}
+.curve .ln{fill:none;stroke:var(--mid);stroke-width:2.5;stroke-dasharray:600;stroke-dashoffset:0;transition:stroke-dashoffset 1.6s ease}
+.js .curve:not(.in) .ln{stroke-dashoffset:600}
+.curve .pl{fill:var(--ink);font:600 12.5px "Red Hat Text",sans-serif}
+.curve .ps{fill:var(--mute);font:12px "Red Hat Text",sans-serif}
+.rules{display:grid;gap:10px}
+.rt{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px}.rt th,.rt td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}.rt th{font-size:12.5px;color:var(--mute);font-weight:600}.rt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.rt tr.pick td{background:color-mix(in srgb,var(--mag) 9%,var(--panel));font-weight:600}
+.rule{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.rule .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:700 15px "Red Hat Display",sans-serif;color:#fff}
+.rule b{display:block;font-size:15px}
+.rule span{font-size:14px;color:var(--mute)}
+</style>
+<section class="band sec">
+<div class="wrap two">
+<div>
+<div class="eyebrow">Production design</div>
+<h2>Auto-accept the easy ones, send the rest to a person</h2>
+<p class="lead">At inference time there's no answer key, so the model has to flag its own risky outputs. I used two signals that need no labels:</p>
+<div class="rules">
+<div class="rule"><span class="ic" style="background:var(--mid)">✓</span><div><b>Rule check</b><span>Valid JSON, every item has a price, and items add up to roughly the total (0.9–1.25×)</span></div></div>
+<div class="rule"><span class="ic" style="background:var(--mag)">p</span><div><b>Model confidence</b><span>Lowest probability among the tokens it generated. One shaky digit pulls it down.</span></div></div>
+</div>
+<p class="note"><b>Honest read:</b> LoRA left only 2 wrong totals, so this is a sketch, not proof, and the curve isn't smooth. The rule check is weak on receipts because tax and discounts break the arithmetic: 6 of 95 correct answer keys fail it. Payslips have an exact rule (gross − deductions = net), so the same design should be much stronger there.</p>
+</div>
+<div class="card curve rv">
+<h3 style="font-size:18px;margin-bottom:4px">Coverage vs accuracy, LoRA model</h3>
+<p class="lead" style="font-size:14px;margin-bottom:8px">Further left = stricter rule, fewer receipts auto-accepted, more human review.</p>
+<svg viewBox="0 0 520 330" role="img" aria-label="Coverage versus accuracy for five routing rules" id="cv"></svg>
+<div style="overflow-x:auto"><table class="rt"><thead><tr><th>Rule</th><th class="n">Auto-accepted</th><th class="n">Totals right</th><th class="n">Errors caught</th></tr></thead><tbody id="cvt"></tbody></table></div>
+</div>
+</div>
+</section>
+
+<style>
+.diffs{display:grid;gap:10px}
+.df{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:4px 12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.df .t{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.df .s{font:15px "Red Hat Mono",monospace;overflow-wrap:anywhere}
+.df mark{background:color-mix(in srgb,var(--warn) 25%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.df .v{grid-column:1/-1;font-size:13.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px;margin-top:4px}
+.ex{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ec{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--panel)}
+.ec h3{font-size:17px;line-height:1.2}
+.ec .k{font-size:13px;color:var(--mute)}
+.ec .row{font:13.5px/1.45 "Red Hat Mono",monospace;padding:7px 10px;border-radius:8px;overflow-wrap:anywhere}
+.ec .b{background:var(--soft);color:var(--mute);text-decoration:line-through;text-decoration-color:var(--pre)}
+.ec .a{background:color-mix(in srgb,var(--mag) 12%,var(--panel))}
+.ec .res{margin-top:auto;font-size:14px;font-weight:600;color:var(--mag)}
+@media(max-width:560px){.ex{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sec" style="background:var(--soft)">
+<div class="wrap two">
+<div class="rv">
+<div class="eyebrow">What the model learned</div>
+<h2>Conventions, not new reading skills</h2>
+<p class="lead">Test receipts the model never saw in training. Struck-through: basic prompt. Highlighted: after LoRA.</p>
+<div class="ex">
+<div class="ec"><h3>Quantity is not part of the name</h3><span class="k">Receipt 59</span><div class="row b">"2 tahu isi"<br>"7 nasi putih"</div><div class="row a">"tahu isi"<br>"nasi putih"</div><span class="res">0 → 7 of 9 items</span></div>
+<div class="ec"><h3>Misread totals corrected</h3><span class="k">3 of the 11 fixes</span><div class="row b">52.000 · 170000 · 50.000</div><div class="row a">51.300 · 176000 · 16.000</div><span class="res">11 fixed, 0 broken</span></div>
+<div class="ec"><h3>No answer → perfect answer</h3><span class="k">Receipt 85</span><div class="row b">no items, no total</div><div class="row a">all 11 items + total 197.450</div><span class="res">0 → 11 of 11 items</span></div>
+<div class="ec"><h3>Always valid JSON</h3><span class="k">All 100 receipts</span><div class="row b">3 answers unparseable</div><div class="row a">{"items": [...], "total": "..."}</div><span class="res">97% → 100% valid</span></div>
+</div>
+</div>
+<div class="rv">
+<div class="eyebrow">Label quality and strict scoring</div>
+<h2>Some "errors" are only one character off</h2>
+<p class="lead">Scoring is exact match, so one character costs the whole item. These are real cases left after LoRA, with the differences highlighted.</p>
+<div class="diffs">
+<div class="df"><span class="t">Answer key</span><span class="s">choco cus<mark> </mark>ard pastry</span><span class="t">Model</span><span class="s">choco cus<mark>'</mark>ard pastry</span><span class="v">The answer key has a blank where the model reads an apostrophe. Neither says "custard", yet the item counts as fully wrong.</span></div>
+<div class="df"><span class="t">Answer key</span><span class="s"><mark>ja</mark>s<mark>m</mark>ine mt ( l )</span><span class="t">Model</span><span class="s"><mark>mi</mark>s<mark>w</mark>ine mt (l.)</span><span class="v">A real misread of a faded word, plus spacing differences.</span></div>
+<div class="df"><span class="t">Answer key</span><span class="s">ch<mark>i</mark>ken <mark>k</mark>atsu <mark>f</mark>f</span><span class="t">Model</span><span class="s">ch<mark>ic</mark>ken <mark>r</mark>atsu <mark>p</mark>f</span><span class="v">The model writes the usual spelling "chicken" where the key has "chiken", and misreads k as r and f as p.</span></div>
+</div>
+<p class="note"><b>Next step:</b> also report a lenient score (normalised edit distance on names) next to exact match, and clean the answer keys that fail their own arithmetic (6 of 95).</p>
+</div>
+</div>
+</section>
+
+<style>
+.pgrid{display:grid;grid-template-columns:repeat(50,minmax(0,1fr));gap:2px;margin:6px 0 10px}
+.pgrid i{aspect-ratio:1;background:var(--line);border-radius:1px}
+.pgrid i.on{background:var(--mag)}
+.steps{margin:0;padding-left:22px;display:grid;gap:10px}
+.steps li::marker{color:var(--mag);font-weight:700}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,36px)}
+.three h3{font-size:20px;margin-bottom:10px}
+.three ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:15px}
+@media(max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+</style>
+<section class="band sec">
+<div class="wrap two">
+<div class="rv">
+<div class="eyebrow">Efficiency</div>
+<h2>2 in every 1,000 numbers trained</h2>
+<p class="lead">Each square is 0.1% of the model's 3.76 billion parameters. The magenta squares are the 7.4 million LoRA parameters I trained (0.196%). The rest stay frozen in 4-bit.</p>
+<div class="pgrid" id="pg" role="img" aria-label="1,000 squares, 2 highlighted"></div>
+<p class="note">Rank 16, alpha 32, on the attention layers (q, k, v, o) of the language model. One pass over 120 receipts, learning rate 2e-4, about 13 minutes, 3.2 GB of GPU memory. The loss counts only the answer tokens.</p>
+</div>
+<div class="rv">
+<div class="eyebrow">Pipeline</div>
+<h2>How it works</h2>
+<ol class="steps">
+<li><b>Receipt photo</b>: resized to at most about 512 image tokens.</li>
+<li><b>Vision encoder</b>: splits the image into 14×14-pixel patches and turns each into a vector.</li>
+<li><b>Merger</b>: each 2×2 block of patch vectors becomes one token in the language model's embedding space.</li>
+<li><b>Qwen 4-bit + LoRA</b>: the frozen base model plus small rank-16 add-on matrices that learn the dataset's conventions.</li>
+<li><b>JSON out</b>: <span class="mono">{items, total}</span>, with confidence taken from the token probabilities.</li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="band sec" style="background:var(--soft)">
+<div class="wrap three">
+<div><h3 style="color:var(--warn)">Still hard after training</h3><ul>
+<li>45 name mismatches remain, some real misreads</li>
+<li>Zero-price add-ons still listed as items</li>
+<li>8 receipts lost items, e.g. a coupon line dropped</li>
+<li>Receipt 4: total read as 194,000; answer key says 174,600</li></ul></div>
+<div><h3>Honest limits</h3><ul>
+<li>One dataset of Indonesian receipts; 120 training examples</li>
+<li>The stronger prompt's rules came from test-set mistakes, which slightly favours the prompt</li>
+<li>Only 2 wrong totals left: too few to calibrate routing</li></ul></div>
+<div><h3>Next steps</h3><ul>
+<li>More data and a rank sweep (8, 16, 32)</li>
+<li>Lenient name score next to exact match</li>
+<li>Calibrate confidence on a larger validation set</li>
+<li>Same recipe on payslips, with gross − deductions = net as the check</li></ul></div>
+</div>
+</section>
+<footer class="band" style="padding-block:20px"><div class="wrap">Data: CORD-v2 receipts by Naver Clova (CC BY 4.0), 120 train and 100 test. Model: Qwen2.5-VL-3B-Instruct with QLoRA (4-bit NF4), on a free Colab T4.</div></footer>
+
+<script>
+{
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const C={pre:"var(--pre)",mid:"var(--mid)",mag:"var(--mag)"};
+/* dot chart */
+const M=[
+["Item F1",[56.3,60.4,70.8],"<p><code>F1 = 2 × P × R ÷ (P + R)</code>, balancing precision and recall.</p>"],
+["Items precision",[54.9,59.5,68.8],"<p>Of the items the model wrote, the share that were exactly right: basic 145 ÷ 264, stronger prompt 154 ÷ 259, LoRA 183 ÷ 266.</p>"],
+["Items recall",[57.8,61.4,72.9],"<p>Of the 251 items on the receipts, the share found exactly: basic 145, stronger prompt 154, LoRA 183.</p>"],
+["Totals correct",[86.3,87.4,97.9],"<p>Total matches the answer key, comparing digits only. 95 receipts have a total: basic 82, stronger prompt 83, LoRA 93.</p>"],
+["JSON valid",[97,98,100],"<p>The answer parses as JSON: basic 97, stronger prompt 98, LoRA 100 of 100.</p>"]];
+const x=v=>((v-40)/60*100).toFixed(2)+"%";
+document.getElementById("db").innerHTML=M.map(([n,[a,b,c],h])=>`<span class="lab">${n}</span><div class="trk"><div class="bar" style="left:${x(Math.min(a,c))};width:calc(${x(Math.max(a,c))} - ${x(Math.min(a,c))})"></div><i class="dot" style="left:${x(a)};background:${C.pre}"></i><i class="dot" style="left:${x(b)};background:${C.mid}"></i><i class="dot" style="left:${x(c)};background:${C.mag}"></i></div><span class="val">${a.toFixed(1)} · ${b.toFixed(1)} · <b>${c.toFixed(1)}%</b></span><details class="how"><summary>How is this calculated?</summary><div>${h}</div></details>`).join("");
+document.getElementById("ax").innerHTML=[40,60,80,100].map(v=>`<span class="tk" style="left:${x(v)}">${v}%</span>`).join("");
+/* forest */
+const fx=v=>((v+5)/30*100).toFixed(2)+"%";
+const row=([n,e,l,h])=>{const col=l>0?C.mag:C.pre;return `<div class="fr"><span class="nm">${n}</span><div class="ci"><span class="zero" style="left:${fx(0)}"></span><span class="rng" style="left:${fx(l)};width:calc(${fx(h)} - ${fx(l)});background:color-mix(in srgb,${col} 45%,transparent)"></span><i class="pt" style="left:${fx(e)};background:${col}"></i></div><span class="v"><b style="color:${col}">${e>0?"+":""}${e.toFixed(1)}</b> [${l>0?"+":""}${l.toFixed(1)}, +${h.toFixed(1)}]</span></div>`};
+document.getElementById("f1").innerHTML=[["Stronger prompt vs basic",4.1,0.6,8.3],["LoRA vs basic",14.5,5.4,23.2],["LoRA vs stronger prompt",10.4,0.6,20.2]].map(row).join("");
+document.getElementById("tot").innerHTML=[["Stronger prompt vs basic",1.1,-2.2,5.2],["LoRA vs basic",11.6,5.3,18.8],["LoRA vs stronger prompt",10.5,4.4,17.2]].map(row).join("");
+const tks=[-5,0,10,20].map(v=>`<span class="tk" style="left:${fx(v)}">${v>0?"+":""}${v}</span>`).join("");
+fax1.innerHTML=tks;fax2.innerHTML=tks;
+/* waffle */
+const S={b:{r:145,n:56,m:50,x:63},a:{r:183,n:45,m:23,x:38}};
+const waf=document.getElementById("waf");
+waf.innerHTML=Array.from({length:251+63},()=>"<i></i>").join("");
+const dots=[...waf.children];
+function show(k){const s=S[k];dots.forEach((d,i)=>{d.className=i<s.r?"r":i<s.r+s.n?"n":i<251?"m":(i<251+s.x?"x":"x h")});
+lr.textContent=s.r;ln.textContent=s.n;lm.textContent=s.m;lx.textContent=s.x;
+document.querySelectorAll(".toggle button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===k))}
+document.querySelectorAll(".toggle button").forEach(b=>b.onclick=()=>{auto=false;show(b.dataset.s)});
+let auto=true;show("a");
+tally.innerHTML=Array.from({length:100},(_,i)=>`<i style="${i<19?"background:var(--mag)":i<27?"background:var(--warn)":""}"></i>`).join("");
+/* coverage curve */
+const P=[[100,97.9,"Accept all","0 of 2"],[88,97.6,"Check only","0 of 2"],[71,98.5,"Check + conf ≥ 0.5","1 of 2"],[41,97.4,"Check + conf ≥ 0.7","1 of 2"],[17,100,"Check + conf ≥ 0.9","2 of 2"]];
+const L=60,R=500,T=20,B=280,cx=v=>L+v/100*(R-L),cy=v=>B-(v-96)/4.5*(B-T);
+let g="";for(const v of[96,97,98,99,100]){g+=`<line class="gl" x1="${L}" x2="${R}" y1="${cy(v)}" y2="${cy(v)}"/><text class="tl" x="${L-8}" y="${cy(v)+4}" text-anchor="end">${v}%</text>`}
+for(const v of[0,25,50,75,100])g+=`<text class="tl" x="${cx(v)}" y="${B+20}" text-anchor="middle">${v}%</text>`;
+g+=`<text class="tl" x="${(L+R)/2}" y="${B+42}" text-anchor="middle">Share of receipts auto-accepted (no human needed)</text><text class="tl" transform="translate(14 ${(T+B)/2}) rotate(-90)" text-anchor="middle">Totals right when accepted</text>`;
+const pts=[...P].sort((a,b)=>a[0]-b[0]);
+g+=`<path class="ln" d="M${pts.map(p=>cx(p[0])+","+cy(p[1])).join(" L")}"/>`;
+const off={100:[0,-16,"end"],88:[0,24,"middle"],71:[0,-18,"middle"],41:[0,24,"middle"],17:[12,5,"start"]};
+for(const[c,a,n,w]of P){const hl=c===71,[dx,dy,an]=off[c];g+=`<circle cx="${cx(c)}" cy="${cy(a)}" r="${hl?9:6}" fill="${hl?"var(--mag)":"var(--mid)"}" stroke="var(--panel)" stroke-width="2.5"/><text class="pl" x="${cx(c)+dx}" y="${cy(a)+dy}" text-anchor="${an}">${n}</text>`}
+cv.innerHTML=g;
+cvt.innerHTML=P.map(([c,a,n,w])=>`<tr${c===71?' class="pick"':""}><td>${n}</td><td class="n">${c}%</td><td class="n">${a.toFixed(1)}%</td><td class="n">${w}</td></tr>`).join("");
+/* param grid */
+pg.innerHTML=Array.from({length:1000},(_,i)=>`<i class="${i===524||i===525?"on":""}"></i>`).join("");
+/* hero JSON typing */
+const full=[['{\n  ',''],['"items"','k'],[': [\n    {',''],['"name"','k'],[': ',''],['"nasi putih"','s'],[', ',''],['"price"','k'],[': ',''],['"30000"','s'],['},\n    {',''],['"name"','k'],[': ',''],['"nasi tambah"','s'],[', ',''],['"price"','k'],[': ',''],['"7000"','s'],['},\n    {',''],['"name"','k'],[': ',''],['"ayam pop"','s'],[', ',''],['"price"','k'],[': ',''],['"40000"','s'],['},\n    … 8 more\n  ],\n  ',''],['"total"','k'],[': ',''],['"197.450"','s'],['\n}','']];
+const esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const render=n=>{let out="",left=n;for(const[t,c]of full){if(left<=0)break;const p=t.slice(0,left);left-=t.length;out+=c?`<span class="${c}">${esc(p)}</span>`:esc(p)}return out};
+const total=full.reduce((s,[t])=>s+t.length,0);
+const jel=document.getElementById("json");
+if(reduce){jel.innerHTML=render(total)}else{let n=0;const tick=()=>{n+=3;jel.innerHTML=render(n)+'<span class="cur"></span>';if(n<total)setTimeout(tick,28);else setTimeout(()=>{n=0;tick()},3500)};tick()}
+/* count up */
+const cnt=el=>{const to=+el.dataset.to;if(reduce){el.textContent=to;return}let t0=null;const st=ts=>{t0??=ts;const k=Math.min(1,(ts-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)};
+document.querySelectorAll(".cnt").forEach(cnt);
+/* reveal */
+const targets=[...document.querySelectorAll(".rv,.db,.curve")];
+if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");if(e.target.classList.contains("waf-wrap")&&auto&&!reduce){show("b");setTimeout(()=>{if(auto)show("a")},1400)}io.unobserve(e.target)}}),{threshold:.2});targets.forEach(t=>io.observe(t))}else targets.forEach(t=>t.classList.add("in"));
+}
+</script>
+</body>
+</html>

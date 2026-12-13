@@ -1,0 +1,10 @@
+# Tested on Google Colab (T4 GPU) in December 2026.
+# Colab already provides torch; the notebook installs the rest with:
+#   pip install -q -U transformers accelerate peft bitsandbytes datasets
+torch
+transformers
+accelerate
+peft
+bitsandbytes
+datasets
+pillow
