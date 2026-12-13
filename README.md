@@ -1,9 +1,17 @@
 # Receipt extraction with a vision-language model: prompting vs QLoRA fine-tuning
 
-**Fine-tuning 0.2% of Qwen2.5-VL-3B with QLoRA raised item F1 from 56% to 71% and correct totals from 86% to 98% on 100 held-out receipts. A stronger prompt added only about 4 F1 points.**
+> **Fine-tuning 0.2% of Qwen2.5-VL-3B with QLoRA raised item F1 from 56% to 71% and correct totals from 86% to 98% on 100 held-out receipts. A stronger prompt added only about 4 F1 points.**
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/Receipt_VLM_LoRA.ipynb)
-&nbsp; **[Interactive results page](https://pengyouyun.github.io/receipt_vlm_lora/)**
+<p>
+  <a href="https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/Receipt_VLM_LoRA.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://pengyouyun.github.io/receipt_vlm_lora/"><img src="https://img.shields.io/badge/Interactive_results-View_page-e0115f?style=flat&logo=googlechrome&logoColor=white" alt="Interactive results page"></a>
+</p>
+
+| 📓 **Code** | 📊 **Results** |
+|---|---|
+| [Open the notebook in Colab](https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/Receipt_VLM_LoRA.ipynb) (runs on a free T4 GPU) | [Open the interactive results page](https://pengyouyun.github.io/receipt_vlm_lora/) (charts, examples, routing) |
+
+![Qwen2.5-VL-3B](https://img.shields.io/badge/model-Qwen2.5--VL--3B-0b1f4b) ![QLoRA](https://img.shields.io/badge/fine--tuning-QLoRA_r16-5b74b8) ![CORD-v2](https://img.shields.io/badge/data-CORD--v2-a3abbc) ![T4](https://img.shields.io/badge/GPU-free_Colab_T4-555)
 
 ![Results overview](docs/results_preview.png)
 
