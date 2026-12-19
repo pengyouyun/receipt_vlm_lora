@@ -9,4 +9,4 @@ Predictions and answer keys, one JSON line per receipt. `python evaluate.py` sco
 | `prices.json` (optional) | Cost per set-up, for the cost column (see `evaluate.py`) |
 | `cord_summary.md` | Written by `evaluate.py` |
 
-Current set-ups: `prompt_basic`, `prompt_strong`, `lora`. New ones (OCR + LLM, API models) follow the same format.
+Set-ups: `prompt_basic`, `prompt_strong`, `lora` (notebook 01) and `gemini_vision`, `ocr_gemini` (notebook 02). `ocr/cord_easyocr.jsonl` keeps the OCR text used by `ocr_gemini`.

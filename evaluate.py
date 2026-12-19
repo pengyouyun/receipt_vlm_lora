@@ -28,7 +28,9 @@ from receipt_kie.stats import mcnemar, paired_bootstrap                 # noqa: 
 # Display names and order. Set-ups not listed here still appear, under their file name.
 NAMES = {"prompt_basic": "Basic prompt",
          "prompt_strong": "Stronger prompt",
-         "lora": "LoRA (basic prompt)"}
+         "lora": "LoRA (basic prompt)",
+         "ocr_gemini": "OCR + Gemini",
+         "gemini_vision": "Gemini vision"}
 
 PRICES_HELP = """prices.json maps a set-up to its cost, e.g.
 {"api_vision": {"input_per_m": 0.10, "output_per_m": 0.40},
