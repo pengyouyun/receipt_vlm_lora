@@ -134,6 +134,8 @@ Only 2 wrong totals remained, so this is a design sketch rather than a calibrate
 ```
 receipt_vlm_lora/
 ├── notebooks/01_qlora_finetune.ipynb   baselines, QLoRA training, evaluation (Colab, T4)
+├── notebooks/02_baselines_gemini_ocr.ipynb   Gemini vision and OCR + Gemini baselines
+├── notebooks/03_demo.ipynb             web demo: upload a receipt, get JSON + routing decision
 ├── src/receipt_kie/                    shared code
 │   ├── data.py        load CORD-v2, simplify answer keys
 │   ├── prompts.py     the prompts every set-up uses
@@ -156,6 +158,8 @@ Every set-up saves its answers to `results/<dataset>_<setup>.jsonl` (receipt id,
    python evaluate.py
    ```
    This prints every table and writes `results/cord_summary.md`. It needs only Python 3.8+, no GPU or extra packages.
+3. **Try the demo:** open `notebooks/03_demo.ipynb` in Colab on a T4 and run all. It loads the adapter and opens a web demo with a public link: upload a receipt photo and get the items, total, confidence and an auto-accept / review decision.
+
 
 ## Credits
 
