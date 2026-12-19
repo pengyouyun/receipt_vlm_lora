@@ -1,0 +1,19 @@
+# Model weights and checkpoints (share adapters via the Hugging Face Hub instead)
+receipt_lora/
+*.safetensors
+*.bin
+*.pt
+checkpoints/
+
+# Downloads from Colab
+results.zip
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+
+# Secrets and local files
+.env
+*.key
+.DS_Store

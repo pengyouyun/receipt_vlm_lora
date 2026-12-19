@@ -3,13 +3,13 @@
 > **Fine-tuning 0.2% of Qwen2.5-VL-3B with QLoRA raised item F1 from 56% to 71% and correct totals from 86% to 98% on 100 held-out receipts. A stronger prompt added only about 4 F1 points.**
 
 <p>
-  <a href="https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/Receipt_VLM_LoRA.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
+  <a href="https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/notebooks/01_qlora_finetune.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
   <a href="https://pengyouyun.github.io/receipt_vlm_lora/"><img src="https://img.shields.io/badge/Interactive_results-View_page-e0115f?style=flat&logo=googlechrome&logoColor=white" alt="Interactive results page"></a>
 </p>
 
 | 📓 **Code** | 📊 **Results** |
 |---|---|
-| [Open the notebook in Colab](https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/Receipt_VLM_LoRA.ipynb) (runs on a free T4 GPU) | [Open the interactive results page](https://pengyouyun.github.io/receipt_vlm_lora/) (charts, examples, routing) |
+| [Open the notebook in Colab](https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/notebooks/01_qlora_finetune.ipynb) (runs on a free T4 GPU) | [Open the interactive results page](https://pengyouyun.github.io/receipt_vlm_lora/) (charts, examples, routing) |
 
 ![Qwen2.5-VL-3B](https://img.shields.io/badge/model-Qwen2.5--VL--3B-0b1f4b) ![QLoRA](https://img.shields.io/badge/fine--tuning-QLoRA_r16-5b74b8) ![CORD-v2](https://img.shields.io/badge/data-CORD--v2-a3abbc) ![T4](https://img.shields.io/badge/GPU-free_Colab_T4-555)
 
@@ -106,10 +106,33 @@ Only 2 wrong totals remained, so this is a design sketch rather than a calibrate
 - Calibrate the confidence threshold on a separate validation set.
 - Apply the same recipe to payslips, with gross − deductions = net as an exact check.
 
+## Project structure
+
+```
+receipt_vlm_lora/
+├── notebooks/01_qlora_finetune.ipynb   baselines, QLoRA training, evaluation (Colab, T4)
+├── src/receipt_kie/                    shared code
+│   ├── data.py        load CORD-v2, simplify answer keys
+│   ├── prompts.py     the prompts every set-up uses
+│   ├── metrics.py     JSON validity, total accuracy, item precision / recall / F1
+│   ├── stats.py       paired bootstrap and exact McNemar test
+│   ├── routing.py     rule check and confidence routing
+│   └── io.py          save / load predictions as JSON Lines
+├── results/           one .jsonl of predictions per set-up, plus the answer keys
+├── evaluate.py        rebuilds every table from results/ (no GPU needed)
+└── docs/              interactive results page
+```
+
+Every set-up saves its answers to `results/<dataset>_<setup>.jsonl` (receipt id, raw output, confidence, seconds). `evaluate.py` scores all saved set-ups on the same receipts, so new set-ups can be added without re-running the others.
+
 ## Run it yourself
 
-1. Click **Open in Colab** above and choose **Runtime → Change runtime type → T4 GPU**.
-2. Run the cells top to bottom (about 75 minutes in total). For a 10-minute trial run, set `N_TRAIN = 24` and `N_TEST = 8` in step 2.
+1. **Generate predictions:** click **Open in Colab** above, choose **Runtime → Change runtime type → T4 GPU**, and run the cells top to bottom (about 75 minutes; for a 10-minute trial, set `N_TRAIN = 24` and `N_TEST = 8` in step 2). The last cell downloads `results.zip`.
+2. **Score them:** unzip into `results/` and run
+   ```bash
+   python evaluate.py
+   ```
+   This prints every table and writes `results/cord_summary.md`. It needs only Python 3.8+, no GPU or extra packages.
 
 ## Credits
 

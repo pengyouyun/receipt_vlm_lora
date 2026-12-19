@@ -8,3 +8,6 @@ peft
 bitsandbytes
 datasets
 pillow
+pandas
+
+# evaluate.py itself needs only the Python standard library.
