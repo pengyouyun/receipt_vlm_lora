@@ -1,5 +1,5 @@
 {
- "_note": "USD. Gemini: standard paid-tier Flash price from 1 Jan 2027 ($1.50 / $7.50 per 1M input / output tokens; intro price to 31 Dec 2026 is half). Check ai.google.dev/gemini-api/docs/pricing for your model. Local Qwen set-ups: on-demand NVIDIA T4 GPU at $0.35/hour (Google Cloud, GPU only, excluding the VM), times the measured seconds per receipt. OCR + Gemini counts Gemini tokens only (OCR runs locally).",
+ "_note": "Fallback prices, used only when a prediction has no cost_usd (OpenRouter reports the exact cost of each call, which evaluate.py uses instead). USD. Gemini: standard paid-tier Flash price from 1 Jan 2027 ($1.50 / $7.50 per 1M input / output tokens; intro price to 31 Dec 2026 is half). Check ai.google.dev/gemini-api/docs/pricing for your model. Local Qwen set-ups: on-demand NVIDIA T4 GPU at $0.35/hour (Google Cloud, GPU only, excluding the VM), times the measured seconds per receipt. OCR + Gemini counts Gemini tokens only (OCR runs locally).",
  "prompt_basic": {
   "gpu_per_hour": 0.35
  },

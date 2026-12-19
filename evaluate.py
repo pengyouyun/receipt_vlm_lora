@@ -47,7 +47,10 @@ def md_table(rows, columns):
 
 
 def cost_per_1000(preds, price):
-    """USD per 1,000 receipts, or None if there is no price or the token counts are missing."""
+    """USD per 1,000 receipts: the cost each API call reported (cost_usd) if every prediction has one,
+    otherwise from prices.json. None if neither is available."""
+    if preds and all(p.get("cost_usd") is not None for p in preds):
+        return 1000 * sum(p["cost_usd"] for p in preds) / len(preds)
     if not price:
         return None
     if "gpu_per_hour" in price:
