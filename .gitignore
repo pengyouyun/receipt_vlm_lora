@@ -17,3 +17,6 @@ __pycache__/
 .env
 *.key
 .DS_Store
+
+# Adapter backup (lives on Google Drive / Hugging Face, not in git)
+receipt_lora.zip
