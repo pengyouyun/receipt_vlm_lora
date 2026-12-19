@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipt LoRA Results</title>
-<meta name="claude:search" content="A one-page results summary of a machine-learning side project that fine-tunes a small vision-language model with LoRA to read receipt photos into JSON, tested on 100 held-out receipts. It opens with an animated receipt turning into JSON, then compares a basic prompt, a stronger prompt and the fine-tuned model, shows all 251 answer-key items as dots before and after training, a two-by-two table of totals fixed and broken, confidence intervals, a coverage-versus-accuracy curve for review routing, and character-level examples of strict exact-match scoring. Styled like a research lab poster with a deep blue band and magenta highlights.">
+<meta name="claude:search" content="A one-page results summary of a machine-learning side project that fine-tunes a small vision-language model with LoRA to read receipt photos into JSON, tested on 100 held-out receipts. It opens with an animated receipt turning into JSON, then compares a basic prompt, a stronger prompt, the fine-tuned model and Gemini Flash (photo and OCR text) on accuracy, cost and speed, shows all 251 answer-key items as dots before and after training, a two-by-two table of totals fixed and broken, confidence intervals, a coverage-versus-accuracy curve for review routing, and character-level examples of strict exact-match scoring. Styled like a research lab poster with a deep blue band and magenta highlights.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;600&family=Red+Hat+Mono:wght@400;500&display=swap">
 <style>
@@ -14,7 +14,7 @@
    COLOUR white ground, oxford blue band, magenta = LoRA / right, slate blue = name differs, grey = basic prompt / missed, orange only for "worse"
    TYPE Red Hat Display 800 titles + Red Hat Text body, Red Hat Mono for model output
    LAYOUT laptop: band with title, KPIs and the receipt animation; full-width chart card; then two-column evidence rows; phone: one column */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#14161a,#e9edf7);--band:light-dark(#0b1f4b,#0c1c45);--panel:light-dark(#ffffff,#0f1d40);--soft:light-dark(#f3f5fa,#0b1735);--line:light-dark(#dfe3ec,#22305a);--mute:light-dark(#566079,#a3adc6);--mag:light-dark(#e0115f,#ff5a93);--mid:light-dark(#5b74b8,#8ea3e0);--pre:light-dark(#a3abbc,#66718c);--warn:light-dark(#c2410c,#fb923c)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#14161a,#e9edf7);--band:light-dark(#0b1f4b,#0c1c45);--panel:light-dark(#ffffff,#0f1d40);--soft:light-dark(#f3f5fa,#0b1735);--line:light-dark(#dfe3ec,#22305a);--mute:light-dark(#566079,#a3adc6);--mag:light-dark(#e0115f,#ff5a93);--mid:light-dark(#5b74b8,#8ea3e0);--pre:light-dark(#a3abbc,#66718c);--warn:light-dark(#c2410c,#fb923c);--gem:light-dark(#0f8b8d,#4fd1c5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -83,8 +83,8 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02e
 <div class="htop">
 <div>
 <div class="eyebrow" style="color:#ff7aa8">Side project · vision-language model · document extraction</div>
-<h1>Training <em>0.2%</em> of a 3B vision-language model beat prompting on 100 unseen receipts</h1>
-<p>Qwen2.5-VL-3B reads a receipt photo and writes the items and total as JSON. I compared a basic prompt, a stronger prompt with the rules spelled out, and a LoRA adapter trained on 120 receipts, all on the same 100 test receipts.</p>
+<h1>Training <em>0.2%</em> of a 3B vision model reached large-API accuracy on receipts, at <em>¼ the cost</em></h1>
+<p>Qwen2.5-VL-3B reads a receipt photo and writes the items and total as JSON. I compared a basic prompt, a stronger prompt, a LoRA adapter trained on 120 receipts in 13 minutes on a free T4, and Gemini 3.6 Flash, all on the same 100 test receipts.</p>
 </div>
 <div class="demo" aria-label="Animation: a receipt is read and turned into JSON">
 <div class="slip">
@@ -109,8 +109,8 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02e
 <div class="kpis">
 <div class="kpi"><b><span class="cnt" data-to="56">56</span> → <em><span class="cnt" data-to="71">71</span>%</em></b><span>Item F1, name and price both exact</span></div>
 <div class="kpi"><b><span class="cnt" data-to="86">86</span> → <em><span class="cnt" data-to="98">98</span>%</em></b><span>Totals correct, 82 → 93 of 95</span></div>
-<div class="kpi"><b><span class="cnt" data-to="11">11</span> <em>/ 0</em></b><span>Totals fixed / broken, p = 0.001</span></div>
-<div class="kpi"><b>13 <em>min</em></b><span>Training on one free T4 GPU, 3.2 GB memory</span></div>
+<div class="kpi"><b><em>+19</em> pts</b><span>Item F1 vs Gemini Flash, out of the box</span></div>
+<div class="kpi"><b>$1 <em>vs $4</em></b><span>Per 1,000 receipts: LoRA on a T4 vs Gemini</span></div>
 </div>
 </div>
 </header>
@@ -148,6 +148,65 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02e
 <p class="note"><b>Reading the chart:</b> each row is one score on the 100 test receipts (40% to 100% scale). The stronger prompt states the rules the model kept breaking: no quantity in names, copy names as printed, no tax lines as items. It closed less than a third of the gap; LoRA closed the rest.</p>
 </div>
 </section>
+
+<style>
+.api h2{max-width:24ch}
+.cmp{display:grid;grid-template-columns:minmax(0,11rem) repeat(4,minmax(0,1fr));gap:0 18px;align-items:center}
+.cmp .hd{font-size:12.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.cmp .hd small{display:block;text-transform:none;letter-spacing:0;font-weight:500}
+.cmp .nm{font-weight:600;font-size:15px;padding:14px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.cmp .nm i{width:11px;height:11px;border-radius:50%;flex:none}
+.cmp .nm small{display:block;font-weight:500;color:var(--mute);font-size:12.5px}
+.cmp .cl{padding:14px 0;border-bottom:1px solid var(--line)}
+.cmp .v{font:700 17px "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums}
+.cmp .v span{font:500 12.5px "Red Hat Text",sans-serif;color:var(--mute);margin-left:4px}
+.cmp .tr{position:relative;height:8px;border-radius:4px;background:var(--soft);margin-top:6px;overflow:visible}
+.cmp .tr b{position:absolute;left:0;top:0;bottom:0;border-radius:4px;transform-origin:left;transition:transform 1s cubic-bezier(.2,.8,.2,1)}
+.cmp .tr .ghost{position:absolute;top:-3px;width:3px;height:14px;border-radius:2px;background:var(--ink);opacity:.55}
+.js .cmp:not(.in) .tr b{transform:scaleX(0)}
+.cmp .row-lora .nm,.cmp .row-lora .cl{background:color-mix(in srgb,var(--mag) 6%,transparent)}
+.h2h{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.hc{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--panel)}
+.hc .k{font-size:12.5px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.hc b{display:block;font:800 26px/1.15 "Red Hat Display",sans-serif;margin:6px 0}
+.hc p{margin:0;font-size:14.5px;color:var(--mute)}
+.why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.wy{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);display:flex;flex-direction:column;gap:6px}
+.wy .t{font-size:13px;font-weight:600}
+.wy .row{font:13px/1.45 "Red Hat Mono",monospace;padding:6px 8px;border-radius:7px;overflow-wrap:anywhere}
+.wy .g{background:color-mix(in srgb,var(--gem) 14%,var(--panel))}
+.wy .a{background:var(--soft);color:var(--mute)}
+.wy .r{margin-top:auto;font-size:13px;color:var(--mute)}
+.caveat{margin-top:18px;border-left:3px solid var(--warn);padding:10px 14px;background:color-mix(in srgb,var(--warn) 7%,var(--panel));border-radius:0 10px 10px 0;font-size:14.5px;color:var(--mute)}
+.caveat b{color:var(--ink)}
+@media(max-width:1000px){.why{grid-template-columns:repeat(2,minmax(0,1fr))}.h2h{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:720px){.cmp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cmp .hd.first,.cmp .nm{grid-column:1/-1}.cmp .hd:not(.first){display:none}.cmp .cl::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}.cmp .nm{border-bottom:0;padding-bottom:0}}
+@media(max-width:520px){.why{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band sec api">
+<div class="wrap">
+<div class="eyebrow">Fine-tune vs API</div>
+<h2>A 3B model trained on 120 receipts reaches large-API accuracy at a quarter of the cost</h2>
+<p class="lead">The same 100 receipts and the same prompt, sent to Gemini 3.6 Flash through OpenRouter: once with the photo, and once with only OCR text from EasyOCR. Costs are what each set-up costs to run per 1,000 receipts.</p>
+<div class="cmp rv" id="cmp"></div>
+<p class="note">Black tick on item F1 = the score after one post-processing rule: drop a leading quantity from item names ("1 EGG TART" → "EGG TART").</p>
+<div class="h2h">
+<div class="hc"><span class="k">Totals: LoRA vs Gemini vision</span><b>Level</b><p>97.9% vs 94.7%. Each got a few the other missed (5 vs 2), p = 0.45: no real difference.</p></div>
+<div class="hc"><span class="k">Items, out of the box</span><b style="color:var(--mag)">LoRA +19 pts</b><p>70.8% vs 51.4% F1, 95% interval [+5, +32]. Gemini breaks the dataset's conventions; LoRA learned them.</p></div>
+<div class="hc"><span class="k">Items, with the quantity rule</span><b style="color:var(--gem)">Gemini +5 pts</b><p>76.1% vs 71.2%, interval [−4, +14]: not significant. Gemini reads at least as well once told the convention.</p></div>
+</div>
+<h3 style="font-size:19px;margin:28px 0 4px">Why Gemini lost on items: the same conventions the untrained Qwen broke</h3>
+<div class="why">
+<div class="wy"><span class="t">Quantity in the name</span><span class="row g">"1 EGG TART"</span><span class="row a">key: "EGG TART"</span><span class="r">76 of Gemini's 235 items start with a quantity</span></div>
+<div class="wy"><span class="t">Free add-ons listed</span><span class="row g">"1 COOKIE DOH SAUCES" 0<br>"1 NATA DE COCO" 0</span><span class="row a">key: not items</span><span class="r">23 zero-price lines listed</span></div>
+<div class="wy"><span class="t">Discounts and charges as items</span><span class="row g">"Disc -100%(ITM06)"<br>"SVC CHG 6%"</span><span class="row a">key: not items</span><span class="r">Receipt 31</span></div>
+<div class="wy"><span class="t">Same receipt as the top of the page</span><span class="row g">"3 Nasi Putih", "2 Ayam Pop" …</span><span class="row a">LoRA: "Nasi Putih", "Ayam Pop" …</span><span class="r">Receipt 85: Gemini 0 of 11, LoRA 11 of 11 (both totals right)</span></div>
+</div>
+<p class="note"><b>OCR + Gemini did far worse than Gemini seeing the photo</b> (44 totals better with the photo, 2 worse). EasyOCR garbles these receipts, e.g. "17500" → "1700" and "Rp 3.000" → "Rr3.J0o", and the language model can't recover what OCR lost.</p>
+<div class="caveat"><b>Read with care.</b> Answers were capped at 2,048 tokens, and Gemini's thinking counts towards that cap: 8 Gemini vision answers and 35 OCR + Gemini answers were cut off and scored as wrong, which handicaps Gemini a little. The quantity rule was written after seeing the errors. Gemini's cost is OpenRouter's introductory price ($0.75 / $3.75 per million tokens), which doubles in 2027. Local cost assumes a rented T4 at $0.35/hour running one receipt at a time; batching would lower it further. The deciding factors beyond accuracy: the 3B model runs on your own hardware, so documents like payslips never leave it.</div>
+</div>
+</section>
+
 
 <style>
 .waf-wrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:center}
@@ -268,7 +327,7 @@ h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02e
 <div class="rule"><span class="ic" style="background:var(--mid)">✓</span><div><b>Rule check</b><span>Valid JSON, every item has a price, and items add up to roughly the total (0.9–1.25×)</span></div></div>
 <div class="rule"><span class="ic" style="background:var(--mag)">p</span><div><b>Model confidence</b><span>Lowest probability among the tokens it generated. One shaky digit pulls it down.</span></div></div>
 </div>
-<p class="note"><b>Honest read:</b> LoRA left only 2 wrong totals, so this is a sketch, not proof, and the curve isn't smooth. The rule check is weak on receipts because tax and discounts break the arithmetic: 6 of 95 correct answer keys fail it. Payslips have an exact rule (gross − deductions = net), so the same design should be much stronger there.</p>
+<p class="note"><b>The signals work:</b> on the untrained model, "check passes and confidence ≥ 0.7" caught <b>all 13</b> wrong totals while auto-accepting 26% of receipts. <b>Honest read:</b> LoRA leaves only 2 wrong totals, so its curve is a sketch, not proof, and isn't smooth. The rule check is weak on receipts because tax and discounts break the arithmetic: 6 of 95 correct answer keys fail it. Payslips have an exact rule (gross − deductions = net), so the same design should be much stronger there.</p>
 </div>
 <div class="card curve rv">
 <h3 style="font-size:18px;margin-bottom:4px">Coverage vs accuracy, LoRA model</h3>
@@ -368,15 +427,17 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <div><h3>Honest limits</h3><ul>
 <li>One dataset of Indonesian receipts; 120 training examples</li>
 <li>The stronger prompt's rules came from test-set mistakes, which slightly favours the prompt</li>
-<li>Only 2 wrong totals left: too few to calibrate routing</li></ul></div>
+<li>Only 2 wrong totals left: too few to calibrate routing</li>
+<li>Gemini answers capped at 2,048 tokens: 8 cut off</li></ul></div>
 <div><h3>Next steps</h3><ul>
+<li>Re-run Gemini with a higher cap and low thinking, plus Gemini + stronger prompt</li>
 <li>More data and a rank sweep (8, 16, 32)</li>
 <li>Lenient name score next to exact match</li>
 <li>Calibrate confidence on a larger validation set</li>
 <li>Same recipe on payslips, with gross − deductions = net as the check</li></ul></div>
 </div>
 </section>
-<footer class="band" style="padding-block:20px"><div class="wrap">Data: CORD-v2 receipts by Naver Clova (CC BY 4.0), 120 train and 100 test. Model: Qwen2.5-VL-3B-Instruct with QLoRA (4-bit NF4), on a free Colab T4.</div></footer>
+<footer class="band" style="padding-block:20px"><div class="wrap">Data: CORD-v2 receipts by Naver Clova (CC BY 4.0), 120 train and 100 test. Model: Qwen2.5-VL-3B-Instruct with QLoRA (4-bit NF4), on a free Colab T4. Comparison: Gemini 3.6 Flash via OpenRouter, EasyOCR. Code and saved predictions: github.com/pengyouyun/receipt_vlm_lora.</div></footer>
 
 <script>
 {
@@ -411,17 +472,17 @@ document.querySelectorAll(".toggle button").forEach(b=>b.onclick=()=>{auto=false
 let auto=true;show("a");
 tally.innerHTML=Array.from({length:100},(_,i)=>`<i style="${i<19?"background:var(--mag)":i<27?"background:var(--warn)":""}"></i>`).join("");
 /* coverage curve */
-const P=[[100,97.9,"Accept all","0 of 2"],[88,97.6,"Check only","0 of 2"],[71,98.5,"Check + conf ≥ 0.5","1 of 2"],[41,97.4,"Check + conf ≥ 0.7","1 of 2"],[17,100,"Check + conf ≥ 0.9","2 of 2"]];
+const P=[[100,97.9,"Accept all","0 of 2"],[88,97.6,"Check only","0 of 2"],[69,98.5,"Check + conf ≥ 0.5","1 of 2"],[41,97.4,"Check + conf ≥ 0.7","1 of 2"],[17,100,"Check + conf ≥ 0.9","2 of 2"]];
 const L=60,R=500,T=20,B=280,cx=v=>L+v/100*(R-L),cy=v=>B-(v-96)/4.5*(B-T);
 let g="";for(const v of[96,97,98,99,100]){g+=`<line class="gl" x1="${L}" x2="${R}" y1="${cy(v)}" y2="${cy(v)}"/><text class="tl" x="${L-8}" y="${cy(v)+4}" text-anchor="end">${v}%</text>`}
 for(const v of[0,25,50,75,100])g+=`<text class="tl" x="${cx(v)}" y="${B+20}" text-anchor="middle">${v}%</text>`;
 g+=`<text class="tl" x="${(L+R)/2}" y="${B+42}" text-anchor="middle">Share of receipts auto-accepted (no human needed)</text><text class="tl" transform="translate(14 ${(T+B)/2}) rotate(-90)" text-anchor="middle">Totals right when accepted</text>`;
 const pts=[...P].sort((a,b)=>a[0]-b[0]);
 g+=`<path class="ln" d="M${pts.map(p=>cx(p[0])+","+cy(p[1])).join(" L")}"/>`;
-const off={100:[0,-16,"end"],88:[0,24,"middle"],71:[0,-18,"middle"],41:[0,24,"middle"],17:[12,5,"start"]};
-for(const[c,a,n,w]of P){const hl=c===71,[dx,dy,an]=off[c];g+=`<circle cx="${cx(c)}" cy="${cy(a)}" r="${hl?9:6}" fill="${hl?"var(--mag)":"var(--mid)"}" stroke="var(--panel)" stroke-width="2.5"/><text class="pl" x="${cx(c)+dx}" y="${cy(a)+dy}" text-anchor="${an}">${n}</text>`}
+const off={100:[0,-16,"end"],88:[0,24,"middle"],69:[0,-18,"middle"],41:[0,24,"middle"],17:[12,5,"start"]};
+for(const[c,a,n,w]of P){const hl=c===69,[dx,dy,an]=off[c];g+=`<circle cx="${cx(c)}" cy="${cy(a)}" r="${hl?9:6}" fill="${hl?"var(--mag)":"var(--mid)"}" stroke="var(--panel)" stroke-width="2.5"/><text class="pl" x="${cx(c)+dx}" y="${cy(a)+dy}" text-anchor="${an}">${n}</text>`}
 cv.innerHTML=g;
-cvt.innerHTML=P.map(([c,a,n,w])=>`<tr${c===71?' class="pick"':""}><td>${n}</td><td class="n">${c}%</td><td class="n">${a.toFixed(1)}%</td><td class="n">${w}</td></tr>`).join("");
+cvt.innerHTML=P.map(([c,a,n,w])=>`<tr${c===69?' class="pick"':""}><td>${n}</td><td class="n">${c}%</td><td class="n">${a.toFixed(1)}%</td><td class="n">${w}</td></tr>`).join("");
 /* param grid */
 pg.innerHTML=Array.from({length:1000},(_,i)=>`<i class="${i===524||i===525?"on":""}"></i>`).join("");
 /* hero JSON typing */
@@ -434,6 +495,20 @@ if(reduce){jel.innerHTML=render(total)}else{let n=0;const tick=()=>{n+=3;jel.inn
 /* count up */
 const cnt=el=>{const to=+el.dataset.to;if(reduce){el.textContent=to;return}let t0=null;const st=ts=>{t0??=ts;const k=Math.min(1,(ts-t0)/1100);el.textContent=Math.round(to*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(st)};requestAnimationFrame(st)};
 document.querySelectorAll(".cnt").forEach(cnt);
+/* fine-tune vs API */
+const API=[["Basic prompt","Qwen 3B, no training","var(--pre)",86.3,56.3,61.4,1.04,10.7,""],
+["LoRA","Qwen 3B + 120 receipts","var(--mag)",97.9,70.8,71.2,1.06,10.9,"row-lora"],
+["Gemini vision","Gemini 3.6 Flash, photo","var(--gem)",94.7,51.4,76.1,4.31,5.0,""],
+["OCR + Gemini","EasyOCR text only","color-mix(in srgb,var(--gem) 40%,transparent)",50.5,23.3,26.7,5.49,23.9,""]];
+const bar=(w,c)=>`<div class="tr"><b style="width:${w}%;background:${c}"></b></div>`;
+let ch='<span class="hd first">Set-up</span><span class="hd">Totals correct</span><span class="hd">Item F1<small>tick: quantity rule</small></span><span class="hd">USD / 1,000<small>lower is better</small></span><span class="hd">Seconds / receipt<small>lower is better</small></span>';
+for(const[n,sub,c,t,f,fq,u,sec,cls]of API){
+ch+=`<span class="nm ${cls}"><i style="background:${c}"></i><span>${n}<small>${sub}</small></span></span>`+
+`<div class="cl ${cls}" data-l="Totals correct"><span class="v">${t.toFixed(1)}%</span>${bar(t,c)}</div>`+
+`<div class="cl ${cls}" data-l="Item F1"><span class="v">${f.toFixed(1)}%<span>→ ${fq.toFixed(1)}%</span></span><div class="tr"><b style="width:${f}%;background:${c}"></b><i class="ghost" style="left:calc(${fq}% - 1px)"></i></div></div>`+
+`<div class="cl ${cls}" data-l="USD / 1,000"><span class="v">$${u.toFixed(2)}</span>${bar(u/6*100,c)}</div>`+
+`<div class="cl ${cls}" data-l="Seconds / receipt"><span class="v">${sec.toFixed(1)}</span>${bar(sec/25*100,c)}</div>`}
+cmp.innerHTML=ch;
 /* reveal */
 const targets=[...document.querySelectorAll(".rv,.db,.curve")];
 if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");if(e.target.classList.contains("waf-wrap")&&auto&&!reduce){show("b");setTimeout(()=>{if(auto)show("a")},1400)}io.unobserve(e.target)}}),{threshold:.2});targets.forEach(t=>io.observe(t))}else targets.forEach(t=>t.classList.add("in"));

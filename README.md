@@ -1,6 +1,6 @@
 # Receipt extraction with a vision-language model: prompting vs QLoRA fine-tuning
 
-> **Fine-tuning 0.2% of Qwen2.5-VL-3B with QLoRA raised item F1 from 56% to 71% and correct totals from 86% to 98% on 100 held-out receipts. A stronger prompt added only about 4 F1 points.**
+> **Fine-tuning 0.2% of Qwen2.5-VL-3B with QLoRA raised item F1 from 56% to 71% and correct totals from 86% to 98% on 100 held-out receipts. A stronger prompt added only about 4 F1 points, and Gemini 3.6 Flash scored 51% item F1 and 95% totals out of the box, at about 4× the cost per receipt.**
 
 <p>
   <a href="https://colab.research.google.com/github/pengyouyun/receipt_vlm_lora/blob/main/notebooks/01_qlora_finetune.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab"></a>
@@ -64,6 +64,28 @@ Most of the gain came from learning **the dataset's conventions**, not from read
 
 Example, receipt 59: `"2 tahu isi"`, `"7 nasi putih"` → `"tahu isi"`, `"nasi putih"` (0 → 7 of 9 items right).
 
+### Fine-tuning vs a large API model
+
+The same 100 receipts and prompt, sent to Gemini 3.6 Flash through OpenRouter (notebook 02): once with the photo, once with only EasyOCR text.
+
+![Fine-tuning vs Gemini](docs/api_comparison.png)
+
+| Set-up | Totals correct | Item F1 | Item F1 after quantity rule* | USD / 1,000 receipts | Seconds / receipt |
+|---|---|---|---|---|---|
+| Basic prompt (Qwen 3B) | 86.3% | 56.3% | 61.4% | 1.04 | 10.7 |
+| **LoRA (Qwen 3B)** | **97.9%** | **70.8%** | 71.2% | **1.06** | 10.9 |
+| Gemini vision | 94.7% | 51.4% | **76.1%** | 4.31 | **5.0** |
+| OCR + Gemini | 50.5% | 23.3% | 26.7% | 5.49 | 23.9 |
+
+\* Dropping a leading quantity from item names ("1 EGG TART" → "EGG TART"), a rule written after seeing the errors.
+
+- **Totals:** LoRA and Gemini vision are level (5 vs 2 receipts that only one got right, McNemar p = 0.45).
+- **Items:** out of the box, LoRA is ahead by +19.4 F1 points (95% CI [+5.4, +32.4]). Gemini breaks the same dataset conventions the untrained Qwen did: quantities in names (76 of its 235 items), zero-price add-ons, discount and service-charge lines. With the quantity rule, Gemini is ahead by +5.0 (CI [−4.0, +14.4]), which is not significant.
+- **OCR + Gemini** is far worse than giving Gemini the photo: EasyOCR garbles these receipts and the language model can't recover the lost text.
+- **Caveats:** answers were capped at 2,048 tokens and Gemini's thinking counts towards the cap, so 8 Gemini vision and 35 OCR + Gemini answers were cut off and scored as wrong. Gemini's cost uses OpenRouter's introductory price, which doubles in 2027; local cost assumes a $0.35/hour T4 running one receipt at a time.
+
+**Takeaway:** 120 labelled examples taught a 3B model the dataset's conventions, bringing it to large-API accuracy at about a quarter of the cost, on hardware you control.
+
 ### Review routing
 
 In production there's no answer key, so I tested two label-free signals for deciding what to auto-accept:
@@ -74,7 +96,7 @@ In production there's no answer key, so I tested two label-free signals for deci
 |---|---|---|---|
 | Accept everything | 100% | 97.9% | 0 of 2 |
 | Check passes | 88% | 97.6% | 0 of 2 |
-| Check + confidence ≥ 0.5 | 71% | 98.5% | 1 of 2 |
+| Check + confidence ≥ 0.5 | 69% | 98.5% | 1 of 2 |
 | Check + confidence ≥ 0.9 | 17% | 100% | 2 of 2 |
 
 Only 2 wrong totals remained, so this is a design sketch rather than a calibrated threshold. The rule check is weak on receipts because tax and discounts break simple arithmetic; payslips, where gross − deductions = net, would make it exact.
@@ -101,6 +123,7 @@ Only 2 wrong totals remained, so this is a design sketch rather than a calibrate
 
 ## Next steps
 
+- Re-run Gemini with a higher output cap and low thinking, and add Gemini + stronger prompt.
 - More training data and a rank sweep (8 / 16 / 32, with and without MLP layers).
 - A lenient name score (normalised edit distance) alongside exact match.
 - Calibrate the confidence threshold on a separate validation set.
